@@ -27,14 +27,38 @@
       border: 1px solid #334155;
       border-radius: 16px;
       padding: 32px;
-      max-width: 520px;
+      max-width: 820px;
       width: 100%;
       box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 28px;
+      align-items: center;
     }
-    .setup-card h1 { font-size: 1.4rem; margin-bottom: 8px; }
-    .setup-card p { color: #94a3b8; font-size: 0.9rem; margin-bottom: 18px; }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 6px; }
+    @media (max-width: 720px) {
+      .setup-card { grid-template-columns: 1fr; }
+    }
+    .qr-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .qr-box img {
+      width: 190px;
+      height: 190px;
+      border-radius: 8px;
+      background: #fff;
+      padding: 8px;
+      display: block;
+      margin: 0 auto 12px;
+    }
+    .qr-box p { font-size: 0.82rem; color: #94a3b8; line-height: 1.4; }
+    .setup-card h1 { font-size: 1.35rem; margin-bottom: 8px; }
+    .setup-card .intro { color: #94a3b8; font-size: 0.88rem; margin-bottom: 16px; }
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 5px; }
     .field input {
       width: 100%;
       padding: 10px 12px;
@@ -112,18 +136,30 @@
 
 <div id="setupView">
   <div class="setup-card">
-    <h1>Connexion de la Smart TV</h1>
-    <p>Saisissez une seule fois les informations du dépôt privé pour autoriser cet écran en lecture seule.</p>
-    <div class="field">
-      <label>Dépôt privé GitHub (propriétaire/dépôt)</label>
-      <input type="text" id="repoInput" value="qt-d4/tv-data">
+    <div class="qr-box">
+      <img id="qrCodeImg" src="" alt="QR Code de l'écran">
+      <p><strong>QR Code de l'écran</strong><br>ID : <span id="screenIdLabel"></span></p>
+      <p style="margin-top:6px;">Scannez-le pour ouvrir facilement l'adresse de cet écran sur votre téléphone.</p>
     </div>
-    <div class="field">
-      <label>Jeton GitHub Lecteur (Read-only sur tv-data)</label>
-      <input type="password" id="tokenInput" placeholder="github_pat_...">
+
+    <div>
+      <h1>Connexion de la Smart TV</h1>
+      <p class="intro">Renseignez une seule fois le dépôt privé et le jeton de lecture pour démarrer cet écran.</p>
+      <div class="field">
+        <label>Nom de l'écran (optionnel)</label>
+        <input type="text" id="screenNameInput" placeholder="Ex: TV Accueil ou TV Atelier">
+      </div>
+      <div class="field">
+        <label>Dépôt privé GitHub</label>
+        <input type="text" id="repoInput" value="qt-d4/tv-data">
+      </div>
+      <div class="field">
+        <label>Jeton GitHub Lecteur (Read-only)</label>
+        <input type="password" id="tokenInput" placeholder="github_pat_...">
+      </div>
+      <button class="btn-primary" onclick="saveTvConfig()">Démarrer la diffusion</button>
+      <div class="err-msg" id="setupError"></div>
     </div>
-    <button class="btn-primary" onclick="saveTvConfig()">Démarrer la diffusion</button>
-    <div class="err-msg" id="setupError"></div>
   </div>
 </div>
 
@@ -137,7 +173,16 @@
 <script>
   const STORAGE_REPO = 'DKT_TV_GH_REPO';
   const STORAGE_TOKEN = 'DKT_TV_GH_READ_TOKEN';
+  const STORAGE_SCREEN_ID = 'DKT_TV_SCREEN_ID';
+  const STORAGE_SCREEN_NAME = 'DKT_TV_SCREEN_NAME';
 
+  let screenId = localStorage.getItem(STORAGE_SCREEN_ID);
+  if (!screenId) {
+    screenId = 'tv-' + Math.random().toString(36).substring(2, 8);
+    localStorage.setItem(STORAGE_SCREEN_ID, screenId);
+  }
+
+  let screenName = localStorage.getItem(STORAGE_SCREEN_NAME) || '';
   let ghRepo = localStorage.getItem(STORAGE_REPO) || 'qt-d4/tv-data';
   let ghToken = localStorage.getItem(STORAGE_TOKEN) || '';
   let currentVersion = '';
@@ -147,6 +192,7 @@
   let mediaUrlCache = {};
 
   window.addEventListener('DOMContentLoaded', () => {
+    renderQrCode();
     activateAntiSleep();
     setTimeout(() => {
       const btn = document.getElementById('fullscreenBtn');
@@ -160,16 +206,26 @@
     }
   });
 
+  function renderQrCode() {
+    document.getElementById('screenIdLabel').textContent = screenId;
+    const baseUrl = window.location.href.split('?')[0];
+    const qrPayload = `${baseUrl}?screen=${encodeURIComponent(screenId)}`;
+    document.getElementById('qrCodeImg').src =
+      `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPayload)}`;
+  }
+
   function showSetup(errText) {
     clearTimeout(stepTimer);
     document.getElementById('stage').innerHTML = '';
     document.getElementById('setupView').style.display = 'flex';
+    document.getElementById('screenNameInput').value = screenName;
     document.getElementById('repoInput').value = ghRepo;
     document.getElementById('tokenInput').value = ghToken;
     document.getElementById('setupError').textContent = errText || '';
   }
 
   async function saveTvConfig() {
+    const name = document.getElementById('screenNameInput').value.trim() || screenId;
     const repo = document.getElementById('repoInput').value.trim();
     const token = document.getElementById('tokenInput').value.trim();
     const errEl = document.getElementById('setupError');
@@ -183,11 +239,13 @@
     try {
       const manifest = await fetchManifest(repo, token);
       if (!manifest) {
-        errEl.textContent = 'Connexion impossible. Vérifiez le nom du dépôt et le jeton Read-only.';
+        errEl.textContent = 'Connexion impossible. Vérifiez le dépôt et le jeton Read-only.';
         return;
       }
+      screenName = name;
       ghRepo = repo;
       ghToken = token;
+      localStorage.setItem(STORAGE_SCREEN_NAME, screenName);
       localStorage.setItem(STORAGE_REPO, ghRepo);
       localStorage.setItem(STORAGE_TOKEN, ghToken);
       document.getElementById('setupView').style.display = 'none';
@@ -221,9 +279,16 @@
       const manifest = await fetchManifest(ghRepo, ghToken);
       if (!manifest) return;
 
-      if (String(manifest.version) === String(currentVersion) && !forceRestart) return;
-      currentVersion = manifest.version;
-      steps = Array.isArray(manifest.steps) ? manifest.steps : [];
+      const screenPlaylist =
+        manifest.screens && manifest.screens[screenId] && Array.isArray(manifest.screens[screenId].steps)
+          ? manifest.screens[screenId].steps
+          : (Array.isArray(manifest.steps) ? manifest.steps : []);
+
+      const versionKey = `${manifest.version || '0'}_${screenId}`;
+      if (versionKey === currentVersion && !forceRestart) return;
+
+      currentVersion = versionKey;
+      steps = screenPlaylist;
 
       const activePaths = new Set(steps.map(s => s.repoPath));
       Object.keys(mediaUrlCache).forEach(p => {
@@ -235,9 +300,7 @@
 
       currentIndex = 0;
       playCurrentStep();
-    } catch (e) {
-      // Garde l'affichage actuel en cas de micro-coupure réseau
-    }
+    } catch (e) {}
   }
 
   async function getMediaObjectUrl(step) {
@@ -262,7 +325,7 @@
     const stage = document.getElementById('stage');
 
     if (!steps.length) {
-      stage.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:1.3rem;">Écran connecté — Aucun élément actif dans la playlist</div>';
+      stage.innerHTML = `<div style="height:100vh;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:1.3rem;">Écran ${escapeHtml(screenName || screenId)} — Aucun élément actif</div>`;
       resetProgressBar(0);
       return;
     }
@@ -380,6 +443,12 @@
     const el = document.documentElement;
     if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
   }
 </script>
 </body>
