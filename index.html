@@ -2,91 +2,107 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Écran Diffusion TV</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw;
       height: 100vh;
-      background: #000;
+      background: #020617;
       color: #fff;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
+    /* ==================== ÉCRAN D'APPAIRAGE GLASS ==================== */
     #setupView {
       display: none;
-      width: 100%;
-      height: 100%;
+      position: fixed;
+      inset: 0;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
-      padding: 24px;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(37, 99, 235, 0.42), transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(6, 182, 212, 0.30), transparent 45%),
+        radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%);
+      padding: 28px;
+      z-index: 30;
     }
     .setup-card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 20px;
-      padding: 36px;
-      max-width: 780px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 26px;
+      padding: 40px;
+      max-width: 820px;
       width: 100%;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       display: grid;
       grid-template-columns: 280px 1fr;
-      gap: 32px;
+      gap: 36px;
       align-items: center;
     }
-    @media (max-width: 720px) {
-      .setup-card { grid-template-columns: 1fr; text-align: center; }
+    @media (max-width: 740px) {
+      .setup-card { grid-template-columns: 1fr; text-align: center; padding: 28px; }
     }
     .qr-panel {
-      background: #fff;
-      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 20px;
       padding: 16px;
       text-align: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
     }
     .qr-panel img {
       width: 248px;
       height: 248px;
       display: block;
       margin: 0 auto;
+      border-radius: 8px;
     }
-    .setup-info h1 { font-size: 1.6rem; margin-bottom: 12px; }
+    .setup-info h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
     .steps-list {
       list-style: none;
-      margin: 16px 0 20px;
+      margin: 18px 0 22px;
       color: #cbd5e1;
-      font-size: 0.98rem;
-      line-height: 1.65;
+      font-size: 1rem;
+      line-height: 1.7;
     }
     .steps-list li { margin-bottom: 8px; }
     .screen-badge {
       display: inline-block;
-      background: #0f172a;
-      border: 1px solid #334155;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-family: monospace;
+      background: rgba(37, 99, 235, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.92rem;
       color: #93c5fd;
     }
     .pair-status {
       margin-top: 14px;
-      font-size: 0.9rem;
+      font-size: 0.94rem;
       color: #38bdf8;
-      min-height: 22px;
+      min-height: 24px;
     }
     .btn-primary {
-      padding: 11px 18px;
+      padding: 11px 20px;
       border: none;
-      border-radius: 8px;
-      background: #0055ff;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
       color: #fff;
       font-weight: 700;
       font-size: 0.92rem;
       cursor: pointer;
       margin-top: 10px;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
     }
-    .btn-primary:hover { background: #003db3; }
     .btn-link {
       background: none;
       border: none;
@@ -101,22 +117,44 @@
       display: none;
       margin-top: 14px;
       padding-top: 14px;
-      border-top: 1px solid #334155;
+      border-top: 1px solid rgba(255,255,255,0.12);
     }
     #manualBox input {
       width: 100%;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(15, 23, 42, 0.7);
       color: #fff;
       font-size: 0.88rem;
       margin-bottom: 8px;
     }
 
-    #stage {
+    /* ==================== VIEWPORT & ROTATION PORTRAIT ==================== */
+    #tvViewport {
+      position: fixed;
+      top: 50%;
+      left: 50%;
       width: 100vw;
       height: 100vh;
+      transform: translate(-50%, -50%);
+      background: #000;
+      overflow: hidden;
+    }
+    #tvViewport.orient-portrait-cw {
+      width: 100vh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+    #tvViewport.orient-portrait-ccw {
+      width: 100vh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(-90deg);
+    }
+
+    #stage {
+      width: 100%;
+      height: 100%;
       position: relative;
       background: #000;
       cursor: none;
@@ -130,7 +168,7 @@
       align-items: center;
       justify-content: center;
       opacity: 0;
-      transition: opacity 0.6s ease-in-out;
+      transition: opacity 0.65s ease-in-out;
     }
     .slide-layer.visible { opacity: 1; z-index: 2; }
     .slide-layer img, .slide-layer video {
@@ -138,31 +176,133 @@
       height: 100%;
       object-fit: contain;
     }
+
+    /* ==================== HORLOGE GLASS ==================== */
+    #clockWidget {
+      display: none;
+      position: absolute;
+      top: 22px;
+      right: 24px;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      padding: 10px 18px;
+      text-align: right;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    #clockTime {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+    #clockDate {
+      font-size: 0.78rem;
+      color: rgba(226, 232, 240, 0.88);
+      text-transform: capitalize;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    /* ==================== BANDEAU INFO RAPIDE (TICKER) ==================== */
+    #tickerBar {
+      display: none;
+      position: absolute;
+      bottom: 14px;
+      left: 18px;
+      right: 18px;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px) saturate(170%);
+      -webkit-backdrop-filter: blur(20px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 12px 20px;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .ticker-badge {
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.55);
+    }
+    .ticker-track {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+    #tickerText {
+      display: inline-block;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    #tickerText.scrolling {
+      padding-left: 100%;
+      animation: tickerScroll linear infinite;
+    }
+    @keyframes tickerScroll {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* ==================== BARRE DE PROGRESSION & CONTROLES ==================== */
     #progressBar {
-      position: fixed;
+      position: absolute;
       bottom: 0;
       left: 0;
       height: 4px;
-      background: #0055ff;
+      background: linear-gradient(90deg, #2563eb, #06b6d4);
       width: 0%;
-      z-index: 10;
+      z-index: 16;
       transition: width linear;
+    }
+    #offlineDot {
+      display: none;
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 18;
+      background: rgba(245, 158, 11, 0.88);
+      color: #0f172a;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
     }
     #topControls {
       position: fixed;
       top: 18px;
       right: 18px;
-      z-index: 20;
+      z-index: 25;
       display: flex;
       gap: 8px;
     }
     .ctrl-btn {
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
       color: #fff;
-      border: 1px solid rgba(255,255,255,0.25);
-      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
       padding: 9px 14px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       cursor: pointer;
     }
   </style>
@@ -180,7 +320,7 @@
       <span class="screen-badge">ID : <span id="screenIdLabel"></span></span>
       <ul class="steps-list">
         <li><strong>1.</strong> Scannez ce QR code avec votre téléphone.</li>
-        <li><strong>2.</strong> Donnez un nom à l'écran dans l'appli Admin Decathlon.</li>
+        <li><strong>2.</strong> Donnez un nom à l'écran dans l'appli Admin.</li>
         <li><strong>3.</strong> Cet écran reçoit sa clé chiffrée et démarre tout seul.</li>
       </ul>
       <div class="pair-status" id="pairStatus">En attente du scan...</div>
@@ -196,8 +336,21 @@
   </div>
 </div>
 
-<div id="stage"></div>
-<div id="progressBar"></div>
+<div id="tvViewport">
+  <div id="stage"></div>
+  <div id="offlineDot">Mode hors-ligne</div>
+  <div id="clockWidget">
+    <div id="clockTime">--:--</div>
+    <div id="clockDate"></div>
+  </div>
+  <div id="tickerBar">
+    <span class="ticker-badge">INFO</span>
+    <div class="ticker-track">
+      <span id="tickerText"></span>
+    </div>
+  </div>
+  <div id="progressBar"></div>
+</div>
 
 <div id="topControls">
   <button class="ctrl-btn" onclick="event.stopPropagation(); enterFullscreenAndWake();">⛶ Plein écran</button>
@@ -215,6 +368,9 @@
   const STORAGE_TOKEN = 'DKT_TV_GH_READ_TOKEN';
   const STORAGE_SCREEN_ID = 'DKT_TV_SCREEN_ID';
   const STORAGE_SCREEN_NAME = 'DKT_TV_SCREEN_NAME';
+  const STORAGE_MANIFEST_CACHE = 'DKT_TV_MANIFEST_CACHE_V2';
+  const MEDIA_CACHE_NAME = 'dkt-tv-media-v1';
+  const BOOT_TIME = Date.now();
 
   let screenId = localStorage.getItem(STORAGE_SCREEN_ID);
   if (!screenId) {
@@ -232,14 +388,18 @@
   let pairAttempts = 0;
 
   let currentVersion = '';
-  let steps = [];
+  let rawSteps = [];
+  let activeSteps = [];
   let currentIndex = 0;
   let stepTimer = null;
   let syncInterval = null;
+  let clockInterval = null;
   let mediaUrlCache = {};
+  let offlineSince = 0;
 
   window.addEventListener('DOMContentLoaded', () => {
     activateAntiSleep();
+    startClockAndMaintenance();
     setTimeout(() => {
       const ctrl = document.getElementById('topControls');
       if (ctrl) ctrl.style.display = 'none';
@@ -251,6 +411,76 @@
       showSetup();
     }
   });
+
+  /* ==================== HORLOGE & REDÉMARRAGE NOCTURNE 04:00 ==================== */
+
+  function startClockAndMaintenance() {
+    updateClockDisplay();
+    clearInterval(clockInterval);
+    clockInterval = setInterval(() => {
+      updateClockDisplay();
+      checkNightlyReload();
+      refreshScheduledStepsIfNeeded();
+    }, 15000);
+  }
+
+  function updateClockDisplay() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const timeEl = document.getElementById('clockTime');
+    const dateEl = document.getElementById('clockDate');
+    if (timeEl) timeEl.textContent = `${hh}:${mm}`;
+    if (dateEl) {
+      try {
+        dateEl.textContent = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+      } catch (e) {
+        dateEl.textContent = '';
+      }
+    }
+  }
+
+  function checkNightlyReload() {
+    const now = new Date();
+    const uptimeMs = Date.now() - BOOT_TIME;
+    // Rafraîchissement silencieux vers 04h00 si allumé depuis plus d'1h et en ligne
+    if (now.getHours() === 4 && now.getMinutes() <= 2 && uptimeMs > 3600000 && navigator.onLine !== false) {
+      location.reload();
+    }
+  }
+
+  /* ==================== PROGRAMMATION PAR DATES ==================== */
+
+  function getTodayIsoLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function filterStepsBySchedule(list) {
+    const today = getTodayIsoLocal();
+    return (list || []).filter(step => {
+      if (step.startDate && today < step.startDate) return false;
+      if (step.endDate && today > step.endDate) return false;
+      return true;
+    });
+  }
+
+  function refreshScheduledStepsIfNeeded() {
+    if (!rawSteps.length) return;
+    const filtered = filterStepsBySchedule(rawSteps);
+    const prevSig = activeSteps.map(s => s.repoPath).join('|');
+    const nextSig = filtered.map(s => s.repoPath).join('|');
+    if (prevSig !== nextSig) {
+      activeSteps = filtered;
+      currentIndex = 0;
+      playCurrentStep();
+    }
+  }
+
+  /* ==================== CRYPTO & APPAIRAGE QR ==================== */
 
   function bytesToBase64Url(bytes) {
     let bin = '';
@@ -370,11 +600,15 @@
   function resetTvPairing() {
     if (!confirm('Réinitialiser la connexion de cet écran pour afficher le QR code ?')) return;
     localStorage.removeItem(STORAGE_TOKEN);
+    localStorage.removeItem(STORAGE_MANIFEST_CACHE);
     ghToken = '';
     currentVersion = '';
-    steps = [];
+    rawSteps = [];
+    activeSteps = [];
     showSetup();
   }
+
+  /* ==================== LECTEUR, CACHE HORS-LIGNE & OVERLAYS ==================== */
 
   function startPlayer() {
     document.getElementById('setupView').style.display = 'none';
@@ -396,75 +630,206 @@
     return await res.json();
   }
 
-  async function syncPlaylist(forceRestart) {
+  function loadCachedManifest() {
     try {
-      const manifest = await fetchManifest(ghRepo, ghToken);
-      if (!manifest) return;
+      const raw = localStorage.getItem(STORAGE_MANIFEST_CACHE);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
-      if (manifest.screens && manifest.screens[screenId] && manifest.screens[screenId].name) {
-        screenName = manifest.screens[screenId].name;
-        localStorage.setItem(STORAGE_SCREEN_NAME, screenName);
-      }
+  function applyDisplayOverlays(manifest, screenCfg) {
+    // 1. Rotation portrait / paysage
+    const vp = document.getElementById('tvViewport');
+    vp.classList.remove('orient-portrait-cw', 'orient-portrait-ccw');
+    const orient = (screenCfg && screenCfg.orientation) || 'landscape';
+    if (orient === 'portrait-cw') vp.classList.add('orient-portrait-cw');
+    else if (orient === 'portrait-ccw') vp.classList.add('orient-portrait-ccw');
 
-      let screenSteps = [];
-      if (manifest.screens && manifest.screens[screenId] && Array.isArray(manifest.screens[screenId].steps)) {
-        screenSteps = manifest.screens[screenId].steps;
-      } else if (!manifest.screens && Array.isArray(manifest.steps)) {
-        screenSteps = manifest.steps;
-      }
+    // 2. Horloge
+    const clockEl = document.getElementById('clockWidget');
+    clockEl.style.display = (screenCfg && screenCfg.showClock) ? 'block' : 'none';
 
-      const versionKey = `${manifest.version || '0'}_${screenId}_${screenSteps.length}`;
-      if (versionKey === currentVersion && !forceRestart) return;
+    // 3. Bandeau d'info rapide (global + écran)
+    const parts = [];
+    if (manifest && manifest.globalTicker && manifest.globalTicker.trim()) {
+      parts.push(manifest.globalTicker.trim());
+    }
+    if (screenCfg && screenCfg.tickerText && screenCfg.tickerText.trim()) {
+      parts.push(screenCfg.tickerText.trim());
+    }
+    const combined = parts.join('   •   ');
+    const bar = document.getElementById('tickerBar');
+    const txt = document.getElementById('tickerText');
 
-      currentVersion = versionKey;
-      steps = screenSteps;
+    if (combined) {
+      bar.style.display = 'flex';
+      txt.classList.remove('scrolling');
+      txt.style.animationDuration = '';
+      txt.textContent = combined;
 
-      const activePaths = new Set(steps.map(s => s.repoPath));
-      Object.keys(mediaUrlCache).forEach(p => {
-        if (!activePaths.has(p)) {
-          URL.revokeObjectURL(mediaUrlCache[p]);
-          delete mediaUrlCache[p];
+      requestAnimationFrame(() => {
+        const track = bar.querySelector('.ticker-track');
+        if (track && txt.scrollWidth > track.clientWidth - 10) {
+          const speedSec = Math.max(12, Math.round((txt.scrollWidth + track.clientWidth) / 85));
+          txt.style.animationDuration = speedSec + 's';
+          txt.classList.add('scrolling');
         }
       });
+    } else {
+      bar.style.display = 'none';
+      txt.textContent = '';
+    }
+  }
 
-      currentIndex = 0;
-      playCurrentStep();
+  async function cleanupPersistentCache(activePaths) {
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        const matchPath = new URL(req.url).pathname.replace(/^\/media-cache\//, '');
+        if (!activePaths.has(matchPath)) {
+          await cache.delete(req);
+        }
+      }
     } catch (e) {}
+  }
+
+  async function syncPlaylist(forceRestart) {
+    let manifest = null;
+    try {
+      manifest = await fetchManifest(ghRepo, ghToken);
+      if (manifest) {
+        offlineSince = 0;
+        document.getElementById('offlineDot').style.display = 'none';
+        try { localStorage.setItem(STORAGE_MANIFEST_CACHE, JSON.stringify(manifest)); } catch (e) {}
+      }
+    } catch (e) {
+      manifest = null;
+    }
+
+    if (!manifest) {
+      if (!offlineSince) offlineSince = Date.now();
+      if (Date.now() - offlineSince > 300000) {
+        document.getElementById('offlineDot').style.display = 'block';
+      }
+      if (!forceRestart && rawSteps.length) return;
+      manifest = loadCachedManifest();
+      if (!manifest) return;
+    }
+
+    const screenCfg = (manifest.screens && manifest.screens[screenId]) || null;
+    if (screenCfg && screenCfg.name) {
+      screenName = screenCfg.name;
+      localStorage.setItem(STORAGE_SCREEN_NAME, screenName);
+    }
+
+    applyDisplayOverlays(manifest, screenCfg);
+
+    let screenSteps = [];
+    if (screenCfg && Array.isArray(screenCfg.steps)) {
+      screenSteps = screenCfg.steps;
+    } else if (!manifest.screens && Array.isArray(manifest.steps)) {
+      screenSteps = manifest.steps;
+    }
+
+    const versionKey = JSON.stringify({
+      v: manifest.version || '0',
+      s: screenSteps.map(x => [x.repoPath, x.durationSec, x.startDate || '', x.endDate || '']),
+      o: screenCfg ? [screenCfg.orientation, screenCfg.showClock, screenCfg.tickerText] : [],
+      g: manifest.globalTicker || ''
+    });
+
+    if (versionKey === currentVersion && !forceRestart) return;
+
+    currentVersion = versionKey;
+    rawSteps = screenSteps;
+    activeSteps = filterStepsBySchedule(rawSteps);
+
+    const activePaths = new Set(rawSteps.map(s => s.repoPath));
+    Object.keys(mediaUrlCache).forEach(p => {
+      if (!activePaths.has(p)) {
+        URL.revokeObjectURL(mediaUrlCache[p]);
+        delete mediaUrlCache[p];
+      }
+    });
+    cleanupPersistentCache(activePaths);
+
+    currentIndex = 0;
+    playCurrentStep();
   }
 
   async function getMediaObjectUrl(step) {
     if (mediaUrlCache[step.repoPath]) return mediaUrlCache[step.repoPath];
-    const url = `https://api.github.com/repos/${ghRepo}/contents/${step.repoPath}`;
-    const res = await fetch(url, {
-      headers: {
-        'Authorization': `Bearer ${ghToken}`,
-        'Accept': 'application/vnd.github.raw+json'
+
+    const cacheUrl = `${location.origin}/media-cache/${step.repoPath}`;
+
+    // 1. Lecture depuis le cache persistant hors-ligne (Cache API)
+    if ('caches' in window) {
+      try {
+        const cache = await caches.open(MEDIA_CACHE_NAME);
+        const cachedRes = await cache.match(cacheUrl);
+        if (cachedRes) {
+          const blob = await cachedRes.blob();
+          const typedBlob = step.mimeType ? new Blob([blob], { type: step.mimeType }) : blob;
+          const objUrl = URL.createObjectURL(typedBlob);
+          mediaUrlCache[step.repoPath] = objUrl;
+          return objUrl;
+        }
+      } catch (e) {}
+    }
+
+    // 2. Téléchargement depuis GitHub privé + sauvegarde dans le cache persistant
+    try {
+      const url = `https://api.github.com/repos/${ghRepo}/contents/${step.repoPath}`;
+      const res = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${ghToken}`,
+          'Accept': 'application/vnd.github.raw+json'
+        }
+      });
+      if (!res.ok) return null;
+
+      if ('caches' in window) {
+        try {
+          const cache = await caches.open(MEDIA_CACHE_NAME);
+          await cache.put(cacheUrl, res.clone());
+        } catch (e) {}
       }
-    });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const typedBlob = step.mimeType ? new Blob([blob], { type: step.mimeType }) : blob;
-    const objectUrl = URL.createObjectURL(typedBlob);
-    mediaUrlCache[step.repoPath] = objectUrl;
-    return objectUrl;
+
+      const blob = await res.blob();
+      const typedBlob = step.mimeType ? new Blob([blob], { type: step.mimeType }) : blob;
+      const objectUrl = URL.createObjectURL(typedBlob);
+      mediaUrlCache[step.repoPath] = objectUrl;
+      return objectUrl;
+    } catch (e) {
+      return null;
+    }
   }
 
   async function playCurrentStep() {
     clearTimeout(stepTimer);
     const stage = document.getElementById('stage');
 
-    if (!steps.length) {
+    activeSteps = filterStepsBySchedule(rawSteps);
+
+    if (!activeSteps.length) {
+      const subText = rawSteps.length
+        ? 'Tous les médias de cet écran sont en dehors de leurs dates programmées.'
+        : 'En attente de contenu publié depuis l\'appli Admin.';
       stage.innerHTML = `
-        <div style="height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#94a3b8;text-align:center;padding:24px;gap:12px;">
-          <div style="font-size:1.5rem;color:#fff;font-weight:700;">✓ ${escapeHtml(screenName || screenId)} connecté</div>
-          <div style="font-size:0.95rem;">ID : ${escapeHtml(screenId)} — En attente de contenu publié depuis l'appli Admin.</div>
+        <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#94a3b8;text-align:center;padding:24px;gap:12px;">
+          <div style="font-size:1.55rem;color:#fff;font-weight:700;">✓ ${escapeHtml(screenName || screenId)} connecté</div>
+          <div style="font-size:0.95rem;">ID : ${escapeHtml(screenId)} — ${subText}</div>
         </div>`;
       resetProgressBar(0);
       return;
     }
 
-    const step = steps[currentIndex % steps.length];
-    const nextStep = steps[(currentIndex + 1) % steps.length];
+    const step = activeSteps[currentIndex % activeSteps.length];
+    const nextStep = activeSteps[(currentIndex + 1) % activeSteps.length];
 
     if (nextStep && !mediaUrlCache[nextStep.repoPath]) {
       getMediaObjectUrl(nextStep).catch(() => {});
@@ -472,7 +837,7 @@
 
     const mediaUrl = await getMediaObjectUrl(step);
     if (!mediaUrl) {
-      advanceNext();
+      stepTimer = setTimeout(() => advanceNext(), 3000);
       return;
     }
 
@@ -522,12 +887,12 @@
 
     setTimeout(() => {
       oldLayers.forEach(el => el.remove());
-    }, 700);
+    }, 750);
   }
 
   function advanceNext() {
-    if (!steps.length) return;
-    currentIndex = (currentIndex + 1) % steps.length;
+    if (!activeSteps.length) return;
+    currentIndex = (currentIndex + 1) % activeSteps.length;
     playCurrentStep();
   }
 
