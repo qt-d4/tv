@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Écran Diffusion TV</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #setupView {
+      display: none;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+      padding: 24px;
+    }
+    .setup-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .setup-card h1 { font-size: 1.4rem; margin-bottom: 8px; }
+    .setup-card p { color: #94a3b8; font-size: 0.9rem; margin-bottom: 18px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 6px; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.92rem;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #0055ff;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-primary:hover { background: #003db3; }
+    .err-msg { color: #f87171; font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
+
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      background: #000;
+      cursor: none;
+    }
+    .slide-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.6s ease-in-out;
+    }
+    .slide-layer.visible { opacity: 1; z-index: 2; }
+    .slide-layer img, .slide-layer video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #progressBar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: #0055ff;
+      width: 0%;
+      z-index: 10;
+      transition: width linear;
+    }
+    #fullscreenBtn {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.8);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body onclick="enterFullscreenAndWake()">
+
+<div id="setupView">
+  <div class="setup-card">
+    <h1>Connexion de la Smart TV</h1>
+    <p>Saisissez une seule fois les informations du dépôt privé pour autoriser cet écran en lecture seule.</p>
+    <div class="field">
+      <label>Dépôt privé GitHub (propriétaire/dépôt)</label>
+      <input type="text" id="repoInput" value="qt-d4/tv-data">
+    </div>
+    <div class="field">
+      <label>Jeton GitHub Lecteur (Read-only sur tv-data)</label>
+      <input type="password" id="tokenInput" placeholder="github_pat_...">
+    </div>
+    <button class="btn-primary" onclick="saveTvConfig()">Démarrer la diffusion</button>
+    <div class="err-msg" id="setupError"></div>
+  </div>
+</div>
+
+<div id="stage"></div>
+<div id="progressBar"></div>
+<button id="fullscreenBtn" onclick="enterFullscreenAndWake()">⛶ Plein écran & Anti-veille</button>
+
+<canvas id="keepAwakeCanvas" width="2" height="2" style="position:fixed;bottom:0;right:0;opacity:0.01;pointer-events:none;"></canvas>
+<video id="keepAwakeVideo" muted loop playsinline style="position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;"></video>
+
+<script>
+  const STORAGE_REPO = 'DKT_TV_GH_REPO';
+  const STORAGE_TOKEN = 'DKT_TV_GH_READ_TOKEN';
+
+  let ghRepo = localStorage.getItem(STORAGE_REPO) || 'qt-d4/tv-data';
+  let ghToken = localStorage.getItem(STORAGE_TOKEN) || '';
+  let currentVersion = '';
+  let steps = [];
+  let currentIndex = 0;
+  let stepTimer = null;
+  let mediaUrlCache = {};
+
+  window.addEventListener('DOMContentLoaded', () => {
+    activateAntiSleep();
+    setTimeout(() => {
+      const btn = document.getElementById('fullscreenBtn');
+      if (btn) btn.style.display = 'none';
+    }, 15000);
+
+    if (ghRepo && ghToken) {
+      startPlayer();
+    } else {
+      showSetup();
+    }
+  });
+
+  function showSetup(errText) {
+    clearTimeout(stepTimer);
+    document.getElementById('stage').innerHTML = '';
+    document.getElementById('setupView').style.display = 'flex';
+    document.getElementById('repoInput').value = ghRepo;
+    document.getElementById('tokenInput').value = ghToken;
+    document.getElementById('setupError').textContent = errText || '';
+  }
+
+  async function saveTvConfig() {
+    const repo = document.getElementById('repoInput').value.trim();
+    const token = document.getElementById('tokenInput').value.trim();
+    const errEl = document.getElementById('setupError');
+
+    if (!repo || !repo.includes('/') || !token) {
+      errEl.textContent = 'Renseignez le dépôt (ex: qt-d4/tv-data) et le jeton de lecture.';
+      return;
+    }
+
+    errEl.textContent = 'Vérification de l\'accès...';
+    try {
+      const manifest = await fetchManifest(repo, token);
+      if (!manifest) {
+        errEl.textContent = 'Connexion impossible. Vérifiez le nom du dépôt et le jeton Read-only.';
+        return;
+      }
+      ghRepo = repo;
+      ghToken = token;
+      localStorage.setItem(STORAGE_REPO, ghRepo);
+      localStorage.setItem(STORAGE_TOKEN, ghToken);
+      document.getElementById('setupView').style.display = 'none';
+      startPlayer();
+    } catch (e) {
+      errEl.textContent = 'Erreur réseau ou jeton invalide.';
+    }
+  }
+
+  function startPlayer() {
+    document.getElementById('setupView').style.display = 'none';
+    syncPlaylist(true);
+    setInterval(() => syncPlaylist(false), 60000);
+  }
+
+  async function fetchManifest(repo, token) {
+    const url = `https://api.github.com/repos/${repo}/contents/playlist.json?t=${Date.now()}`;
+    const res = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github.raw+json'
+      }
+    });
+    if (res.status === 404) return { version: 'empty', steps: [] };
+    if (!res.ok) return null;
+    return await res.json();
+  }
+
+  async function syncPlaylist(forceRestart) {
+    try {
+      const manifest = await fetchManifest(ghRepo, ghToken);
+      if (!manifest) return;
+
+      if (String(manifest.version) === String(currentVersion) && !forceRestart) return;
+      currentVersion = manifest.version;
+      steps = Array.isArray(manifest.steps) ? manifest.steps : [];
+
+      const activePaths = new Set(steps.map(s => s.repoPath));
+      Object.keys(mediaUrlCache).forEach(p => {
+        if (!activePaths.has(p)) {
+          URL.revokeObjectURL(mediaUrlCache[p]);
+          delete mediaUrlCache[p];
+        }
+      });
+
+      currentIndex = 0;
+      playCurrentStep();
+    } catch (e) {
+      // Garde l'affichage actuel en cas de micro-coupure réseau
+    }
+  }
+
+  async function getMediaObjectUrl(step) {
+    if (mediaUrlCache[step.repoPath]) return mediaUrlCache[step.repoPath];
+    const url = `https://api.github.com/repos/${ghRepo}/contents/${step.repoPath}`;
+    const res = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${ghToken}`,
+        'Accept': 'application/vnd.github.raw+json'
+      }
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const typedBlob = step.mimeType ? new Blob([blob], { type: step.mimeType }) : blob;
+    const objectUrl = URL.createObjectURL(typedBlob);
+    mediaUrlCache[step.repoPath] = objectUrl;
+    return objectUrl;
+  }
+
+  async function playCurrentStep() {
+    clearTimeout(stepTimer);
+    const stage = document.getElementById('stage');
+
+    if (!steps.length) {
+      stage.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:1.3rem;">Écran connecté — Aucun élément actif dans la playlist</div>';
+      resetProgressBar(0);
+      return;
+    }
+
+    const step = steps[currentIndex % steps.length];
+    const nextStep = steps[(currentIndex + 1) % steps.length];
+
+    if (nextStep && !mediaUrlCache[nextStep.repoPath]) {
+      getMediaObjectUrl(nextStep).catch(() => {});
+    }
+
+    const mediaUrl = await getMediaObjectUrl(step);
+    if (!mediaUrl) {
+      advanceNext();
+      return;
+    }
+
+    mountMediaLayer(step, mediaUrl);
+  }
+
+  function mountMediaLayer(step, mediaUrl) {
+    const stage = document.getElementById('stage');
+    const oldLayers = Array.from(stage.querySelectorAll('.slide-layer'));
+
+    const layer = document.createElement('div');
+    layer.className = 'slide-layer';
+
+    if (step.type === 'video') {
+      const vid = document.createElement('video');
+      vid.src = mediaUrl;
+      vid.autoplay = true;
+      vid.playsInline = true;
+      vid.muted = false;
+      vid.onloadedmetadata = () => resetProgressBar(vid.duration || step.durationSec || 30);
+      vid.onended = () => advanceNext();
+      vid.onerror = () => advanceNext();
+
+      layer.appendChild(vid);
+      stage.appendChild(layer);
+      requestAnimationFrame(() => layer.classList.add('visible'));
+
+      const p = vid.play();
+      if (p !== undefined) {
+        p.catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => advanceNext());
+        });
+      }
+      stepTimer = setTimeout(() => advanceNext(), ((step.durationSec || 60) + 15) * 1000);
+    } else {
+      const img = document.createElement('img');
+      img.src = mediaUrl;
+      layer.appendChild(img);
+      stage.appendChild(layer);
+      requestAnimationFrame(() => layer.classList.add('visible'));
+
+      const dur = Math.max(3, Number(step.durationSec) || 20);
+      resetProgressBar(dur);
+      stepTimer = setTimeout(() => advanceNext(), dur * 1000);
+    }
+
+    setTimeout(() => {
+      oldLayers.forEach(el => el.remove());
+    }, 700);
+  }
+
+  function advanceNext() {
+    if (!steps.length) return;
+    currentIndex = (currentIndex + 1) % steps.length;
+    playCurrentStep();
+  }
+
+  function resetProgressBar(seconds) {
+    const bar = document.getElementById('progressBar');
+    bar.style.transition = 'none';
+    bar.style.width = '0%';
+    if (seconds > 0) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          bar.style.transition = `width ${seconds}s linear`;
+          bar.style.width = '100%';
+        });
+      });
+    }
+  }
+
+  async function activateAntiSleep() {
+    if ('wakeLock' in navigator) {
+      try { await navigator.wakeLock.request('screen'); } catch (e) {}
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible') {
+          try { await navigator.wakeLock.request('screen'); } catch (e) {}
+        }
+      });
+    }
+    try {
+      const canvas = document.getElementById('keepAwakeCanvas');
+      const ctx = canvas.getContext('2d');
+      setInterval(() => {
+        ctx.fillStyle = (Date.now() % 2 === 0) ? '#000000' : '#010101';
+        ctx.fillRect(0, 0, 2, 2);
+      }, 2000);
+      if (canvas.captureStream) {
+        const vid = document.getElementById('keepAwakeVideo');
+        vid.srcObject = canvas.captureStream(1);
+        vid.play().catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function enterFullscreenAndWake() {
+    const btn = document.getElementById('fullscreenBtn');
+    if (btn) btn.style.display = 'none';
+    activateAntiSleep();
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  }
+</script>
+</body>
+</html>
